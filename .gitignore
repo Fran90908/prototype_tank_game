@@ -1,0 +1,17 @@
+# Entornos virtuales y caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# IDE
+.idea/
+.vscode/
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Datos del juego (per-user)
+leaderboard.json
