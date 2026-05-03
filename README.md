@@ -1,4 +1,4 @@
-# prototype_tank_game
+# Prototype_Tank_Game
 
 A top-down survivor / arena shooter built with **Pygame** in a single file,
 inspired by **[diep.io](https://diep.io)** — circular tank, mouse-aim,
