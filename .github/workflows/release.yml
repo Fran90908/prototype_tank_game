@@ -1,0 +1,70 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+      - name: Build .exe
+        run: pyinstaller --onefile --windowed --name PrototypeTankGame main.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prototype-tank-game-windows
+          path: dist/PrototypeTankGame.exe
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+      - name: Build .app
+        run: |
+          pyinstaller \
+            --onefile \
+            --windowed \
+            --name PrototypeTankGame \
+            --osx-bundle-identifier org.beachlab.prototypetankgame \
+            main.py
+          cd dist && zip -r PrototypeTankGame-macos.zip PrototypeTankGame.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prototype-tank-game-macos
+          path: dist/PrototypeTankGame-macos.zip
+
+  release:
+    needs: [build-windows, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/prototype-tank-game-windows/PrototypeTankGame.exe
+            artifacts/prototype-tank-game-macos/PrototypeTankGame-macos.zip
+          generate_release_notes: true

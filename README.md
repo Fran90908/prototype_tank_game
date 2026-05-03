@@ -45,7 +45,23 @@ here first.
 | Quit                | ESC                |
 | Restart (Game Over) | R                  |
 
-## Run it
+## Download
+
+Get the latest version from the **[Releases page](https://github.com/Fran90908/prototype_tank_game/releases/latest)**.
+No Python, no setup — just download and open.
+
+| OS      | File                              | What to do                                |
+|---------|-----------------------------------|-------------------------------------------|
+| Windows | `PrototypeTankGame.exe`           | Double-click.                             |
+| macOS   | `PrototypeTankGame-macos.zip`     | Unzip, open `PrototypeTankGame.app`.      |
+
+The first time you launch it, your OS will warn that the binary is unsigned
+(macOS Gatekeeper / Windows SmartScreen). Right-click → **Open** on macOS,
+or **More info → Run anyway** on Windows. Code signing certificates cost money
+and this is a free prototype — but the source is right here, so you can build
+it yourself if you'd rather.
+
+## Run from source
 
 ```bash
 git clone https://github.com/Fran90908/prototype_tank_game.git
@@ -56,4 +72,5 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Tested on macOS with Python 3.10+ and `pygame>=2.5`.
+Tested with `pygame>=2.5` on Python 3.9+ (uses `from __future__ import annotations`
+so the modern type-hint syntax works on older Pythons too).

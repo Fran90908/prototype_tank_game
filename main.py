@@ -83,7 +83,11 @@ ENEMY_CONTACT_DPS = 18.0
 
 FONT_SIZE = int(18 * UI_SCALE)
 
-LEADERBOARD_PATH = "leaderboard.json"
+# Guardar en el HOME del usuario para que también funcione cuando se ejecuta
+# como bundle de PyInstaller (donde el directorio actual puede ser read-only).
+LEADERBOARD_PATH = os.path.join(
+    os.path.expanduser("~"), ".prototype_tank_game_leaderboard.json"
+)
 LEADERBOARD_MAX = 10
 
 # -----------------------------
@@ -1086,6 +1090,11 @@ class Game:
         self.name_text = ""
         self.score_submitted = False
 
+        # Menu state (rects se rellenan en draw_main_menu)
+        self.at_menu = True
+        self.menu_play_rect: pygame.Rect | None = None
+        self.menu_quit_rect: pygame.Rect | None = None
+
         self._new_run()
 
     def _create_display(self):
@@ -1163,6 +1172,11 @@ class Game:
         self.entering_name = False
         self.name_text = ""
         self.score_submitted = False
+
+    def _start_game(self):
+        """Llamado desde el menú principal para empezar una partida."""
+        self.at_menu = False
+        self._new_run()
 
     def toast(self, text, secs=1.1):
         self.toast_text = text
@@ -1642,6 +1656,73 @@ class Game:
         draw_bar(self.screen, sx - w // 2, y2, w, h, 1.0 - ratio, (120, 210, 255))
         self.screen.blit(self.font.render("SP", True, C_TEXT), (sx - w // 2 - int(28 * UI_SCALE), y2 - int(3 * UI_SCALE)))
 
+    def draw_main_menu(self):
+        """Pantalla de inicio: título + PLAY + QUIT + top scores."""
+        overlay = pygame.Surface((self.sw, self.sh), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 200))
+        self.screen.blit(overlay, (0, 0))
+
+        cx = self.sw // 2
+
+        # Título
+        title = self.font_title.render("TANK SURVIVOR", True, C_TEXT)
+        self.screen.blit(title, (cx - title.get_width() // 2, int(self.sh * 0.16)))
+
+        sub = self.font.render(
+            "a diep.io-inspired pygame prototype", True, (170, 170, 195)
+        )
+        self.screen.blit(sub, (cx - sub.get_width() // 2, int(self.sh * 0.16) + int(70 * UI_SCALE)))
+
+        # PLAY
+        bw, bh = int(280 * UI_SCALE), int(60 * UI_SCALE)
+        self.menu_play_rect = pygame.Rect(cx - bw // 2, int(self.sh * 0.40), bw, bh)
+        mx, my = pygame.mouse.get_pos()
+        hov_p = self.menu_play_rect.collidepoint(mx, my)
+        bg_p = (90, 200, 120) if hov_p else (55, 145, 85)
+        pygame.draw.rect(self.screen, bg_p, self.menu_play_rect, border_radius=14)
+        pygame.draw.rect(self.screen, (210, 235, 220), self.menu_play_rect, 2, border_radius=14)
+        pt = self.font_big.render("PLAY", True, (255, 255, 255))
+        self.screen.blit(pt, (
+            self.menu_play_rect.centerx - pt.get_width() // 2,
+            self.menu_play_rect.centery - pt.get_height() // 2,
+        ))
+
+        # QUIT
+        qw, qh = int(180 * UI_SCALE), int(44 * UI_SCALE)
+        self.menu_quit_rect = pygame.Rect(
+            cx - qw // 2, self.menu_play_rect.bottom + int(18 * UI_SCALE), qw, qh
+        )
+        hov_q = self.menu_quit_rect.collidepoint(mx, my)
+        bg_q = (110, 110, 130) if hov_q else (55, 55, 70)
+        pygame.draw.rect(self.screen, bg_q, self.menu_quit_rect, border_radius=10)
+        pygame.draw.rect(self.screen, (175, 175, 200), self.menu_quit_rect, 2, border_radius=10)
+        qt = self.font.render("QUIT", True, C_TEXT)
+        self.screen.blit(qt, (
+            self.menu_quit_rect.centerx - qt.get_width() // 2,
+            self.menu_quit_rect.centery - qt.get_height() // 2,
+        ))
+
+        # Leaderboard preview (top 5)
+        if self.leaderboard.entries:
+            ly = int(self.sh * 0.66)
+            t = self.font_big.render("HIGH SCORES", True, (230, 230, 245))
+            self.screen.blit(t, (cx - t.get_width() // 2, ly))
+            row_h = int(28 * UI_SCALE)
+            for i, e in enumerate(self.leaderboard.entries[:5]):
+                line = self.font.render(
+                    f"{i+1}. {e['name']:<14}  {e['score']}", True, C_TEXT
+                )
+                self.screen.blit(line, (
+                    cx - line.get_width() // 2,
+                    ly + int(44 * UI_SCALE) + i * row_h,
+                ))
+
+        # Hint
+        hint = self.font.render(
+            "Click PLAY  ·  SPACE/ENTER to start  ·  ESC quit", True, (160, 160, 185)
+        )
+        self.screen.blit(hint, (cx - hint.get_width() // 2, self.sh - int(36 * UI_SCALE)))
+
     def draw_game_over_and_leaderboard(self):
         overlay = pygame.Surface((self.sw, self.sh), pygame.SRCALPHA)
         overlay.fill((0, 0, 0, 200))
@@ -1749,6 +1830,9 @@ class Game:
         if self.game_over:
             self.draw_game_over_and_leaderboard()
 
+        if self.at_menu:
+            self.draw_main_menu()
+
         pygame.display.flip()
 
     # -----------------------------
@@ -1787,6 +1871,21 @@ class Game:
             # global fullscreen toggle
             if event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN and (pygame.key.get_mods() & pygame.KMOD_ALT):
                 self.toggle_fullscreen()
+                continue
+
+            # Main menu: gate everything else.
+            if self.at_menu:
+                if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_ESCAPE:
+                        pygame.quit(); sys.exit()
+                    if event.key in (pygame.K_SPACE, pygame.K_RETURN):
+                        self._start_game()
+                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    if self.menu_play_rect and self.menu_play_rect.collidepoint(event.pos):
+                        self._start_game()
+                    elif self.menu_quit_rect and self.menu_quit_rect.collidepoint(event.pos):
+                        pygame.quit(); sys.exit()
+                continue
 
             if self.game_over:
                 # name entry + restart/quit
@@ -1833,7 +1932,8 @@ class Game:
             dt = self.clock.tick(FPS) / 1000.0
             self.handle_events()
 
-            if not self.paused and not self.game_over and not self.upgrade_menu.active:
+            if (not self.paused and not self.game_over
+                    and not self.upgrade_menu.active and not self.at_menu):
                 self.update_playing(dt)
 
             offx, offy = self.shake_off
